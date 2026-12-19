@@ -398,6 +398,8 @@ cases:
     "csv_data, message",
     [
         ("", "valid column headers"),
+        ("\\nname,response\\nbeta,yes\\n", "valid column headers"),
+        ("name, \\nbeta,yes\\n", "valid column headers"),
         ("value,value\\na,b\\n", "duplicate column headers"),
         ("value,extra\\na\\n", "missing values in CSV row"),
         ("value\\n\"unterminated\\n", "Cannot read external cases file"),
@@ -423,8 +425,77 @@ cases:
 
 
 @pytest.mark.parametrize(
+    "csv_data, line_number, message",
+    [
+        ('name,response\nalpha,"hello\nworld"\nbeta\n', 4, "missing values"),
+        ('name,response\nalpha,"hello\nworld"\nbeta,yes,extra\n', 4, "too many values"),
+        ("name,response\nalpha,yes\n\nbeta\n", 4, "missing values"),
+        ("name,response\nalpha,yes\n\nbeta,yes,extra\n", 4, "too many values"),
+        ("name,response\nbeta\n", 2, "missing values"),
+        ("name,response\nbeta,yes,extra\n", 2, "too many values"),
+        ('name,response\n"bad\nrow"\n', 2, "missing values"),
+        ('name,response\n"bad\nrow",yes,extra\n', 2, "too many values"),
+        ('name,response\n\n"bad\nrow"\n', 3, "missing values"),
+        ('name,response\n\n"bad\nrow",yes,extra\n', 3, "too many values"),
+        ('name,response\nalpha,"hello\n\nworld"\n\nbeta\n', 6, "missing values"),
+        ('name,response\r\nalpha,"hello\r\n\r\nworld"\r\n\r\n"bad\r\nrow",yes,extra\r\n', 6, "too many values"),
+        ('"display\nname",response\nbeta\n', 3, "missing values"),
+        ("name,response\n   \n", 2, "missing values"),
+        ('name,response\n""\n', 2, "missing values"),
+    ],
+)
+def test_invalid_csv_reports_physical_line(tmp_path, csv_data, line_number, message):
+    source = tmp_path / "cases.csv"
+    source.write_bytes(csv_data.encode("utf-8"))
+    path = _write(
+        tmp_path / "tests.yaml",
+        """prompt: hi
+cases:
+  - from: cases.csv
+    name: case-{row}
+    expect:
+      - not_empty: true
+""",
+    )
+
+    with pytest.raises(SuiteLoadError) as exc:
+        load_suite(path)
+
+    assert str(exc.value) == f"{source}:{line_number}: {message} in CSV row"
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+def test_loads_multiline_csv_rows(tmp_path, newline):
+    csv_data = 'name,response\nalpha,"hello,\n\n""world"""\n\nbeta,yes\n\n'
+    (tmp_path / "cases.csv").write_bytes(csv_data.replace("\n", newline).encode("utf-8"))
+    path = _write(
+        tmp_path / "tests.yaml",
+        """prompt: hi
+provider: mock
+cases:
+  - from: cases.csv
+    name: case-{row}
+    expect:
+      - not_empty: true
+""",
+    )
+
+    suite = load_suite(path)
+
+    assert [case.name for case in suite.cases] == ["alpha", "beta"]
+    assert [case.response for case in suite.cases] == [
+        f'hello,{newline}{newline}"world"',
+        "yes",
+    ]
+
+
+@pytest.mark.parametrize(
     "filename, content",
-    [("cases.jsonl", "\n  \n"), ("cases.csv", "name,value\n")],
+    [
+        ("cases.jsonl", "\n  \n"),
+        ("cases.csv", "name,value\n"),
+        ("cases.csv", "name,value\n\n\n"),
+    ],
 )
 def test_empty_external_dataset_raises(
     tmp_path: Path, filename: str, content: str

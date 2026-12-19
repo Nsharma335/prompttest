@@ -301,31 +301,39 @@ def _load_external_rows(source: Path, suite_path: Path) -> list[dict[str, Any]]:
 
         elif source.suffix.lower() == ".csv":
             with source.open(encoding="utf-8-sig", newline="") as file:
-                reader = csv.DictReader(file, strict=True)
+                reader = csv.reader(file, strict=True)
+                fieldnames = next(reader, [])
 
-                if not reader.fieldnames or any(
-                    not field or not field.strip() for field in reader.fieldnames
+                if not fieldnames or any(
+                    not field or not field.strip() for field in fieldnames
                 ):
                     raise SuiteLoadError(
                         f"{source}: CSV file must contain valid column headers"
                     )
 
-                if len(reader.fieldnames) != len(set(reader.fieldnames)):
+                if len(fieldnames) != len(set(fieldnames)):
                     raise SuiteLoadError(
                         f"{source}: CSV file contains duplicate column headers"
                     )
 
                 rows = []
-                for row_number, row in enumerate(reader, start=2):
-                    if None in row:
+                while True:
+                    # Capture the first physical line before reading a record.
+                    row_number = reader.line_num + 1
+                    row = next(reader, None)
+                    if row is None:
+                        break
+                    if not row:
+                        continue
+                    if len(row) > len(fieldnames):
                         raise SuiteLoadError(
                             f"{source}:{row_number}: too many values in CSV row"
                         )
-                    if any(value is None for value in row.values()):
+                    if len(row) < len(fieldnames):
                         raise SuiteLoadError(
                             f"{source}:{row_number}: missing values in CSV row"
                         )
-                    rows.append(row)
+                    rows.append(dict(zip(fieldnames, row)))
 
         else:
             raise SuiteLoadError(
