@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from prompttest.loader import load_suite
+from prompttest.model import Case, ProviderConfig
 from prompttest.providers.mock import MockProvider
 from prompttest.runner import run_suites
 
@@ -12,6 +13,24 @@ def _write_suite(tmp_path: Path, body: str, name: str = "tests.yaml") -> Path:
     path = tmp_path / name
     path.write_text(body, encoding="utf-8")
     return path
+
+
+def test_mock_response_fallback_order():
+    provider = MockProvider(
+        ProviderConfig(
+            responses={"known": "named reply", "*": "wildcard reply"},
+            default_response="default reply",
+        )
+    )
+    fixture = Case(name="known", response="case reply")
+    assert provider.complete("", fixture) == "case reply"
+    assert provider.complete("", Case(name="known")) == "named reply"
+    assert provider.complete("", Case(name="other")) == "wildcard reply"
+
+    without_wildcard = MockProvider(
+        ProviderConfig(responses={"known": "named reply"}, default_response="default reply")
+    )
+    assert without_wildcard.complete("", Case(name="other")) == "default reply"
 
 
 def test_mock_cases_pass_and_fail(tmp_path: Path):

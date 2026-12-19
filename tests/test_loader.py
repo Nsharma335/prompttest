@@ -49,6 +49,36 @@ cases:
     assert load_suite(path).provider.timeout == expected
 
 
+@pytest.mark.parametrize("value", [".nan", ".inf", "-.inf", "'not-a-number'"])
+def test_provider_temperature_rejects_non_finite_values(tmp_path, value):
+    path = _write(tmp_path / "tests.yaml", f"""
+prompt: go
+provider: {{name: mock, temperature: {value}}}
+cases:
+  - name: one
+    expect: []
+""")
+    with pytest.raises(SuiteLoadError, match=r"provider\.temperature.*finite"):
+        load_suite(path)
+
+
+@pytest.mark.parametrize(("provider", "expected"), [
+    ("{name: mock}", 0.0),
+    ("{name: mock, temperature: 0.7}", 0.7),
+    ("{name: mock, temperature: '0.25'}", 0.25),
+    ("{name: mock, temperature: 0}", 0.0),
+])
+def test_provider_temperature_default_and_finite_values(tmp_path, provider, expected):
+    path = _write(tmp_path / "tests.yaml", f"""
+prompt: go
+provider: {provider}
+cases:
+  - name: one
+    expect: []
+""")
+    assert load_suite(path).provider.temperature == expected
+
+
 def test_case_timeout_is_optional_and_inherited_by_expanded_rows(tmp_path):
     _write(tmp_path / "rows.jsonl", '{"id": 1}\n{"id": 2}\n')
     path = _write(tmp_path / "prompttest.yaml", """
@@ -182,6 +212,18 @@ def test_discover_skips_venv_and_finds_named_files(tmp_path: Path):
     )
     found = {path.name for path in discover_suite_files([tmp_path])}
     assert found == {"tests.yaml", "custom.prompttest.yaml"}
+
+
+def test_discover_reports_paths_from_one_shot_iterable(tmp_path: Path):
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+
+    with pytest.raises(SuiteLoadError) as error:
+        discover_suite_files(iter((first, second)))
+
+    assert f"No suite files found under {first}, {second}." in str(error.value)
 
 
 def test_missing_path_raises(tmp_path: Path):
@@ -356,6 +398,8 @@ cases:
     "csv_data, message",
     [
         ("", "valid column headers"),
+        ("\\nname,response\\nbeta,yes\\n", "valid column headers"),
+        ("name, \\nbeta,yes\\n", "valid column headers"),
         ("value,value\\na,b\\n", "duplicate column headers"),
         ("value,extra\\na\\n", "missing values in CSV row"),
         ("value\\n\"unterminated\\n", "Cannot read external cases file"),
@@ -381,8 +425,77 @@ cases:
 
 
 @pytest.mark.parametrize(
+    "csv_data, line_number, message",
+    [
+        ('name,response\nalpha,"hello\nworld"\nbeta\n', 4, "missing values"),
+        ('name,response\nalpha,"hello\nworld"\nbeta,yes,extra\n', 4, "too many values"),
+        ("name,response\nalpha,yes\n\nbeta\n", 4, "missing values"),
+        ("name,response\nalpha,yes\n\nbeta,yes,extra\n", 4, "too many values"),
+        ("name,response\nbeta\n", 2, "missing values"),
+        ("name,response\nbeta,yes,extra\n", 2, "too many values"),
+        ('name,response\n"bad\nrow"\n', 2, "missing values"),
+        ('name,response\n"bad\nrow",yes,extra\n', 2, "too many values"),
+        ('name,response\n\n"bad\nrow"\n', 3, "missing values"),
+        ('name,response\n\n"bad\nrow",yes,extra\n', 3, "too many values"),
+        ('name,response\nalpha,"hello\n\nworld"\n\nbeta\n', 6, "missing values"),
+        ('name,response\r\nalpha,"hello\r\n\r\nworld"\r\n\r\n"bad\r\nrow",yes,extra\r\n', 6, "too many values"),
+        ('"display\nname",response\nbeta\n', 3, "missing values"),
+        ("name,response\n   \n", 2, "missing values"),
+        ('name,response\n""\n', 2, "missing values"),
+    ],
+)
+def test_invalid_csv_reports_physical_line(tmp_path, csv_data, line_number, message):
+    source = tmp_path / "cases.csv"
+    source.write_bytes(csv_data.encode("utf-8"))
+    path = _write(
+        tmp_path / "tests.yaml",
+        """prompt: hi
+cases:
+  - from: cases.csv
+    name: case-{row}
+    expect:
+      - not_empty: true
+""",
+    )
+
+    with pytest.raises(SuiteLoadError) as exc:
+        load_suite(path)
+
+    assert str(exc.value) == f"{source}:{line_number}: {message} in CSV row"
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+def test_loads_multiline_csv_rows(tmp_path, newline):
+    csv_data = 'name,response\nalpha,"hello,\n\n""world"""\n\nbeta,yes\n\n'
+    (tmp_path / "cases.csv").write_bytes(csv_data.replace("\n", newline).encode("utf-8"))
+    path = _write(
+        tmp_path / "tests.yaml",
+        """prompt: hi
+provider: mock
+cases:
+  - from: cases.csv
+    name: case-{row}
+    expect:
+      - not_empty: true
+""",
+    )
+
+    suite = load_suite(path)
+
+    assert [case.name for case in suite.cases] == ["alpha", "beta"]
+    assert [case.response for case in suite.cases] == [
+        f'hello,{newline}{newline}"world"',
+        "yes",
+    ]
+
+
+@pytest.mark.parametrize(
     "filename, content",
-    [("cases.jsonl", "\n  \n"), ("cases.csv", "name,value\n")],
+    [
+        ("cases.jsonl", "\n  \n"),
+        ("cases.csv", "name,value\n"),
+        ("cases.csv", "name,value\n\n\n"),
+    ],
 )
 def test_empty_external_dataset_raises(
     tmp_path: Path, filename: str, content: str
@@ -496,3 +609,28 @@ cases:
     expect: []
 """)
     assert load_suite(path).provider.responses == {}
+
+    
+    @pytest.mark.parametrize("value", ["[]", '""', "false", "0"])
+def test_case_vars_rejects_falsy_non_mappings(tmp_path, value):
+    path = _write(tmp_path / "prompttest.yaml", f"""
+prompt: go
+cases:
+  - name: one
+    vars: {value}
+    expect: []
+""")
+    with pytest.raises(SuiteLoadError, match=r"cases\[0\].*vars must be a mapping"):
+        load_suite(path)
+
+
+@pytest.mark.parametrize("field", ["", "vars: null", "vars: {}"])
+def test_case_vars_defaults_to_empty_mapping(tmp_path, field):
+    path = _write(tmp_path / "prompttest.yaml", f"""
+prompt: go
+cases:
+  - name: one
+    {field}
+    expect: []
+""")
+    assert load_suite(path).cases[0].vars == {}

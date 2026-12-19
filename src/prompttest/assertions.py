@@ -365,7 +365,7 @@ def _ends_with(output: str, value: Any) -> AssertionResult:
 def _min_chars(output: str, value: Any) -> AssertionResult:
     try:
         minimum = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return AssertionResult("min_chars", False, "min_chars expects an integer")
     length = len(output)
     if length >= minimum:
@@ -380,7 +380,7 @@ def _min_chars(output: str, value: Any) -> AssertionResult:
 def _max_chars(output: str, value: Any) -> AssertionResult:
     try:
         maximum = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return AssertionResult("max_chars", False, "max_chars expects an integer")
     length = len(output)
     if length <= maximum:
@@ -395,7 +395,7 @@ def _max_chars(output: str, value: Any) -> AssertionResult:
 def _min_words(output: str, value: Any) -> AssertionResult:
     try:
         minimum = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return AssertionResult("min_words", False, "min_words expects an integer")
     count = len(output.split())
     if count >= minimum:
@@ -410,7 +410,7 @@ def _min_words(output: str, value: Any) -> AssertionResult:
 def _max_words(output: str, value: Any) -> AssertionResult:
     try:
         maximum = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return AssertionResult("max_words", False, "max_words expects an integer")
     count = len(output.split())
     if count <= maximum:

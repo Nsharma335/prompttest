@@ -153,6 +153,19 @@ def test_init_reports_file_in_parent_path(tmp_path: Path, capsys):
     assert blocker.read_text(encoding="utf-8") == "keep me"
 
 
+@pytest.mark.parametrize("filename", ["prompttest.yaml", "prompt.md"])
+def test_init_reports_write_error(tmp_path: Path, capsys, filename):
+    target = tmp_path / filename
+    target.mkdir()
+
+    assert main(["init", str(tmp_path), "--force"]) == 2
+
+    captured = capsys.readouterr()
+    assert f"{target}: cannot write" in captured.err
+    assert "Traceback" not in captured.err
+    assert not captured.out
+
+
 def test_init_and_run(tmp_path: Path, capsys, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert main(["init"]) == 0
@@ -544,11 +557,15 @@ cases:
     assert full_payload["summary"]["failed"] == 1
 
 @pytest.mark.parametrize("bad_value", ["0", "-1", "-0.5", "nan", "inf", "abc"])
-def test_run_timeout_non_positive_is_usage_error(tmp_path: Path, capsys, bad_value: str):
+def test_run_invalid_timeout_is_usage_error(tmp_path: Path, capsys, bad_value: str):
     with pytest.raises(SystemExit) as exc:
         main(["run", str(tmp_path), "--timeout", bad_value])
     assert exc.value.code == 2
-    assert "error:" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    if bad_value == "abc":
+        assert "invalid timeout value: 'abc'" in error
+    else:
+        assert "timeout must be positive and finite" in error
 
 
 def test_run_timeout_cli_records_failure_and_continues(tmp_path: Path, capsys, monkeypatch):

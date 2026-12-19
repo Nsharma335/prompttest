@@ -174,6 +174,7 @@ def test_skipped_case_does_not_call_the_provider(tmp_path: Path):
     ("    repeat: true", "repeat must be an integer"),
     ("    pass_threshold: 0", "pass_threshold must be a fraction"),
     ("    pass_threshold: 1.5", "pass_threshold must be a fraction"),
+    (f"    pass_threshold: {10**399}", "pass_threshold must be a fraction"),
     ("    pass_threshold: 'half'", "pass_threshold must be a fraction"),
     ("    pass_threshold: 0.5", "pass_threshold needs repeat greater than 1"),
 ])

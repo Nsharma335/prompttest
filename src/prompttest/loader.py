@@ -61,6 +61,7 @@ def discover_suite_files(paths: Iterable[Path]) -> list[Path]:
     """Expand files and directories into a de-duplicated list of suite files."""
     found: list[Path] = []
     seen: set[Path] = set()
+    searched_paths: list[Path] = []
 
     def _add(path: Path) -> None:
         resolved = path.resolve()
@@ -70,6 +71,7 @@ def discover_suite_files(paths: Iterable[Path]) -> list[Path]:
 
     for raw in paths:
         path = Path(raw)
+        searched_paths.append(path)
         if not path.exists():
             raise SuiteLoadError(f"Path does not exist: {path}")
         if path.is_file():
@@ -90,7 +92,7 @@ def discover_suite_files(paths: Iterable[Path]) -> list[Path]:
                 _add(candidate)
 
     if not found:
-        searched = ", ".join(str(p) for p in paths) or "."
+        searched = ", ".join(str(path) for path in searched_paths) or "."
         raise SuiteLoadError(
             "No suite files found under "
             f"{searched}. Looked for prompttest.yaml, tests.yaml, "
@@ -233,10 +235,12 @@ def _load_provider(raw: Any, path: Path) -> ProviderConfig:
     temperature = raw.get("temperature", 0.0)
     try:
         temperature = float(temperature)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise SuiteLoadError(
-            f"{path}: `provider.temperature` must be a number"
+            f"{path}: `provider.temperature` must be a finite number"
         ) from exc
+    if not math.isfinite(temperature):
+        raise SuiteLoadError(f"{path}: `provider.temperature` must be a finite number")
 
     timeout = raw.get("timeout", 30.0)
     try:
@@ -299,31 +303,39 @@ def _load_external_rows(source: Path, suite_path: Path) -> list[dict[str, Any]]:
 
         elif source.suffix.lower() == ".csv":
             with source.open(encoding="utf-8-sig", newline="") as file:
-                reader = csv.DictReader(file, strict=True)
+                reader = csv.reader(file, strict=True)
+                fieldnames = next(reader, [])
 
-                if not reader.fieldnames or any(
-                    not field or not field.strip() for field in reader.fieldnames
+                if not fieldnames or any(
+                    not field or not field.strip() for field in fieldnames
                 ):
                     raise SuiteLoadError(
                         f"{source}: CSV file must contain valid column headers"
                     )
 
-                if len(reader.fieldnames) != len(set(reader.fieldnames)):
+                if len(fieldnames) != len(set(fieldnames)):
                     raise SuiteLoadError(
                         f"{source}: CSV file contains duplicate column headers"
                     )
 
                 rows = []
-                for row_number, row in enumerate(reader, start=2):
-                    if None in row:
+                while True:
+                    # Capture the first physical line before reading a record.
+                    row_number = reader.line_num + 1
+                    row = next(reader, None)
+                    if row is None:
+                        break
+                    if not row:
+                        continue
+                    if len(row) > len(fieldnames):
                         raise SuiteLoadError(
                             f"{source}:{row_number}: too many values in CSV row"
                         )
-                    if any(value is None for value in row.values()):
+                    if len(row) < len(fieldnames):
                         raise SuiteLoadError(
                             f"{source}:{row_number}: missing values in CSV row"
                         )
-                    rows.append(row)
+                    rows.append(dict(zip(fieldnames, row)))
 
         else:
             raise SuiteLoadError(
@@ -377,10 +389,9 @@ def _load_repeat(value: Any, loc: str) -> int:
 def _load_pass_threshold(value: Any, loc: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise SuiteLoadError(f"{loc}: pass_threshold must be a fraction above 0 and up to 1")
-    threshold = float(value)
-    if not math.isfinite(threshold) or not 0 < threshold <= 1:
+    if not 0 < value <= 1:
         raise SuiteLoadError(f"{loc}: pass_threshold must be a fraction above 0 and up to 1")
-    return threshold
+    return float(value)
 
 
 def _repeat_pair(item: dict[str, Any], loc: str, default_repeat: int, default_threshold: float) -> tuple[int, float]:
@@ -455,7 +466,9 @@ def _load_cases(raw: Any, path: Path, *, default_repeat: int = 1,
         if not isinstance(pattern, str) or not pattern.strip():
             raise SuiteLoadError(f"{loc}: name is required")
 
-        base_variables = item.get("vars") or {}
+        base_variables = item.get("vars")
+        if base_variables is None:
+            base_variables = {}
         if not isinstance(base_variables, dict):
             raise SuiteLoadError(f"{loc}: vars must be a mapping")
         base_variables = _expand_env_in(base_variables, path, f"{loc}: vars")
