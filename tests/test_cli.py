@@ -557,11 +557,15 @@ cases:
     assert full_payload["summary"]["failed"] == 1
 
 @pytest.mark.parametrize("bad_value", ["0", "-1", "-0.5", "nan", "inf", "abc"])
-def test_run_timeout_non_positive_is_usage_error(tmp_path: Path, capsys, bad_value: str):
+def test_run_invalid_timeout_is_usage_error(tmp_path: Path, capsys, bad_value: str):
     with pytest.raises(SystemExit) as exc:
         main(["run", str(tmp_path), "--timeout", bad_value])
     assert exc.value.code == 2
-    assert "error:" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    if bad_value == "abc":
+        assert "invalid timeout value: 'abc'" in error
+    else:
+        assert "timeout must be positive and finite" in error
 
 
 def test_run_timeout_cli_records_failure_and_continues(tmp_path: Path, capsys, monkeypatch):

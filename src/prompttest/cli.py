@@ -191,7 +191,7 @@ def _positive_float(raw: str) -> float:
     except ValueError as exc:
         raise argparse.ArgumentTypeError(f"invalid timeout value: {raw!r}") from exc
     if not math.isfinite(value) or value <= 0:
-        raise argparse.ArgumentTypeError("timeout must be greater than 0")
+        raise argparse.ArgumentTypeError("timeout must be positive and finite")
     return value
 
 
