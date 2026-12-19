@@ -161,7 +161,8 @@ The mock provider looks up a reply in this order:
 
 1. `response` on the case
 2. `provider.responses.<case name>`
-3. `provider.responses."*"` or `provider.default_response`
+3. `provider.responses."*"`
+4. `provider.default_response`
 
 If none of those is set, the case errors. That is deliberate: a silent fallback would hide a typo in the case name.
 
