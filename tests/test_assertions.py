@@ -1,3 +1,5 @@
+import pytest
+
 from prompttest.assertions import run_assertions
 
 
@@ -13,6 +15,12 @@ def _fail(name, output, value, match=None):
     assert not results[0].passed
     if match:
         assert match in results[0].message
+
+
+@pytest.mark.parametrize("name", ["min_chars", "max_chars", "min_words", "max_words"])
+@pytest.mark.parametrize("limit", [float("inf"), float("-inf")])
+def test_infinite_length_limits_fail_with_integer_diagnostic(name, limit):
+    _fail(name, "hello world", limit, match=f"{name} expects an integer")
 
 
 def test_contains_and_not_contains():
