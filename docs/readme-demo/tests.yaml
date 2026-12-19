@@ -1,0 +1,14 @@
+name: support routing
+prompt: "Label a support ticket as bug or feature."
+provider:
+  name: mock
+  responses:
+    crash-report: bug
+    dark-mode: bug
+cases:
+  - name: crash-report
+    expect:
+      - equals: bug
+  - name: dark-mode
+    expect:
+      - equals: feature

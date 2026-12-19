@@ -1,14 +1,30 @@
-# prompttest
+<div align="center">
+  <h1><img src="docs/mark.svg" width="48" height="48" align="middle" alt=""> <strong>prompttest</strong></h1>
+  <p>
+    <a href="https://github.com/metraflaxtech-png/prompttest/actions/workflows/ci.yml"><img src="https://github.com/metraflaxtech-png/prompttest/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI on main"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-615394" alt="MIT license"></a>
+    <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-34578e" alt="Python 3.10 or newer"></a>
+    <a href="https://github.com/metraflaxtech-png/prompttest/releases/tag/v0.5.0"><img src="https://img.shields.io/badge/GitHub_release-v0.5.0-3d7366" alt="GitHub release v0.5.0"></a>
+  </p>
+  <p><strong>Catch prompt drift before it ships.</strong></p>
+  <img src="docs/hero.svg" width="1040" alt="Mock eval in the terminal: crash-report passes; dark-mode fails with expected feature, got bug">
+</div>
 
-**A small CLI for regression-testing LLM prompts.** Write a YAML suite, describe what a good reply looks like, and run it on every change.
+Write prompt regression tests in YAML and run them from the terminal or CI. The built-in mock provider runs without an API key, so you can check assertions and fixtures before running the same suite against a model.
 
-[![CI](https://github.com/metraflaxtech-png/prompttest/actions/workflows/ci.yml/badge.svg)](https://github.com/metraflaxtech-png/prompttest/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+## 30-second quickstart
 
-Prompts drift. A wording change that looks harmless can break a classifier, drop a required JSON key, or make a system prompt start hedging. prompttest treats a prompt like any other unit of code: fixtures in, assertions out. A built-in **mock provider** returns canned replies so the same suite runs in CI without an API key. When you want to hit a model, point the suite at any OpenAI-compatible Chat Completions endpoint, or at Anthropic's Messages API.
+In an empty directory:
 
-This is intentionally small: YAML suites, a fixed set of assertions, mock / OpenAI-compatible / Anthropic providers, and a handful of reporters. It is not a hosted evaluation platform.
+```bash
+python -m pip install 'git+https://github.com/metraflaxtech-png/prompttest.git@v0.5.0'
+prompttest init
+prompttest run
+```
+
+The starter suite runs offline. Want to reproduce the screenshot? Clone this repo and run `prompttest run docs/readme-demo` from its root; one case fails on purpose.
+
+[Pick a good first issue](https://github.com/metraflaxtech-png/prompttest/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 ## Install
 

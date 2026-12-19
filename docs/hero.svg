@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="528" viewBox="0 0 1040 528" role="img" aria-labelledby="title desc">
+  <title id="title">Catch prompt drift before it ships</title>
+  <desc id="desc">A captured mock eval run: crash-report passes; dark-mode fails, expected feature but got bug. One passed, one failed.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ece1ff"/>
+      <stop offset=".55" stop-color="#e2e9ff"/>
+      <stop offset="1" stop-color="#ceeee6"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.2" fill="#51417b" opacity=".13"/>
+    </pattern>
+  </defs>
+  <rect width="1040" height="528" rx="32" fill="url(#bg)"/>
+  <rect width="1040" height="528" rx="32" fill="url(#dots)"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="520" y="57" fill="#51417b" text-anchor="middle" font-size="18" font-weight="700" letter-spacing="2.6">PROMPTTEST / MOCK EVAL</text>
+    <text x="520" y="105" fill="#211542" text-anchor="middle" font-size="43" font-weight="700">Catch prompt drift before it ships.</text>
+  </g>
+  <rect x="75" y="144" width="890" height="339" rx="20" fill="#281746" opacity=".18" transform="translate(0 8)"/>
+  <rect x="75" y="144" width="890" height="339" rx="20" fill="#171629" stroke="#ffffff" stroke-opacity=".6"/>
+  <path d="M95 144h850a20 20 0 0 1 20 20v28H75v-28a20 20 0 0 1 20-20" fill="#2d2943"/>
+  <circle cx="102" cy="169" r="6.5" fill="#ff9b9e"/>
+  <circle cx="124" cy="169" r="6.5" fill="#ffd39b"/>
+  <circle cx="146" cy="169" r="6.5" fill="#a0debb"/>
+  <text x="520" y="176" text-anchor="middle" fill="#e9e5f6" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700">Terminal · support routing</text>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="27">
+    <text x="113" y="235" fill="#cab7ff">$ prompttest run docs/readme-demo</text>
+    <text x="113" y="271" fill="#ddd8f0">prompttest 0.5.0</text>
+    <text x="113" y="316" fill="#f6f2ff" font-weight="700">support routing (2 cases)</text>
+    <text x="138" y="354" fill="#a6efc0"><tspan font-weight="700">PASS</tspan><tspan x="230" fill="#f6f2ff">crash-report</tspan></text>
+    <text x="138" y="391" fill="#ffafb6"><tspan font-weight="700">FAIL</tspan><tspan x="230" fill="#f6f2ff">dark-mode</tspan></text>
+    <text x="230" y="424" fill="#ddd8f0">equals: expected 'feature', got 'bug'</text>
+    <text x="113" y="463" fill="#f6f2ff"><tspan fill="#a6efc0">1 passed</tspan>, <tspan fill="#ffafb6">1 failed</tspan> in 0.00s</text>
+  </g>
+</svg>
